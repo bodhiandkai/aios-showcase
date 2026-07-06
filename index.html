@@ -1,0 +1,276 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I Built a Shared AI Operating System</title></head><body>
+<title>I Built a Shared AI Operating System</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --ground:#0e1420; --surface:#161d2b; --surface2:#1f2838; --line:#2b3648;
+    --ink:#eef2f8; --muted:#93a0b6; --accent:#e7b768;
+    --glow:rgba(231,183,104,.18);
+    --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  body{margin:0}
+  .page{background:radial-gradient(1000px 560px at 50% -10%,rgba(231,183,104,.09),transparent 60%),var(--ground);
+    color:var(--ink);font-family:var(--sans);line-height:1.6;min-height:100vh;
+    padding:clamp(24px,5vw,64px) clamp(16px,5vw,48px) 64px;max-width:1080px;margin:0 auto}
+  .pill{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.7rem;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--accent);background:rgba(231,183,104,.08);
+    border:1px solid rgba(231,183,104,.3);border-radius:999px;padding:6px 13px;margin:0 0 16px}
+  .live{width:8px;height:8px;border-radius:50%;background:#57d38c;animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(87,211,140,.55)}70%{box-shadow:0 0 0 7px rgba(87,211,140,0)}100%{box-shadow:0 0 0 0 rgba(87,211,140,0)}}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(2rem,5vw,3.2rem);line-height:1.08;margin:0 0 16px;text-wrap:balance;letter-spacing:-.015em}
+  h1 em{font-style:italic;color:var(--accent)}
+  .lede{font-size:clamp(1.02rem,1.7vw,1.22rem);color:var(--muted);max-width:62ch;margin:0}
+
+  section{margin-top:clamp(40px,6vw,72px)}
+  h2{font-family:var(--serif);font-weight:600;font-size:clamp(1.4rem,2.6vw,1.9rem);margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 26px;max-width:58ch}
+
+  .modes{display:inline-flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:24px}
+  .modes button{font-family:var(--sans);font-size:.92rem;font-weight:600;color:var(--muted);background:transparent;border:0;padding:8px 18px;border-radius:999px;cursor:pointer;transition:.18s}
+  .modes button[aria-selected="true"]{background:var(--accent);color:#20180a}
+  .modes button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .stage{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:start}
+  @media(max-width:760px){.stage{grid-template-columns:1fr}}
+  .map{display:flex;flex-direction:column;gap:14px}
+  .central{background:var(--surface);border:1.5px solid var(--accent);border-radius:16px;padding:18px 20px;text-align:center;cursor:pointer;position:relative;
+    box-shadow:0 0 0 1px rgba(231,183,104,.12),0 8px 30px -18px rgba(231,183,104,.5);transition:.2s}
+  .central .role{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent)}
+  .central .name{font-family:var(--serif);font-size:1.35rem;font-weight:600;margin:2px 0 3px}
+  .central .desc{color:var(--muted);font-size:.9rem}
+  .sync{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+  .sync .dash{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent);max-width:120px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  .computer{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .computer > h3{margin:0;font-family:var(--sans);font-size:.98rem;font-weight:700}
+  .computer > .who{font-family:var(--mono);font-size:.66rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:2px 0 12px}
+  .parts{display:flex;flex-direction:column;gap:8px}
+  .part{display:flex;flex-direction:column;gap:1px;text-align:left;width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font-family:var(--sans);color:var(--ink);transition:.18s}
+  .part .p-name{font-size:.9rem;font-weight:600}
+  .part .p-sub{font-size:.74rem;color:var(--muted)}
+  .part:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .part:focus-visible,.central:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .part.active,.central.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),0 0 26px var(--glow)}
+  .central.active{box-shadow:0 0 0 2px var(--accent),0 0 34px var(--glow)}
+  .dim{opacity:.34;filter:saturate(.4)}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 22px 24px;position:sticky;top:20px}
+  .panel .kicker{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);margin:0 0 6px}
+  .panel h3{font-family:var(--serif);font-size:1.3rem;margin:0 0 2px;font-weight:600}
+  .panel .psub{color:var(--muted);font-size:.86rem;margin:0 0 16px}
+  .panel dl{margin:0;display:flex;flex-direction:column;gap:14px}
+  .panel dt{font-family:var(--mono);font-size:.66rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:3px}
+  .panel dd{margin:0;font-size:.96rem}
+  .panel .like{color:var(--ink);background:var(--surface2);border-left:2px solid var(--accent);padding:10px 12px;border-radius:0 8px 8px 0;font-size:.92rem}
+  .panel .note{margin-top:16px;font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+
+  .scwrap{display:flex;flex-direction:column;gap:14px}
+  .scpick{display:flex;flex-wrap:wrap;gap:8px}
+  .scpick button{font-family:var(--sans);font-size:.82rem;font-weight:600;color:var(--muted);background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;transition:.16s}
+  .scpick button[aria-pressed="true"]{background:var(--accent);color:#20180a;border-color:var(--accent)}
+  .scpick button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stepbox{min-height:118px}
+  .stepnum{font-family:var(--mono);font-size:.7rem;color:var(--accent);letter-spacing:.1em}
+  .steptext{font-size:1.02rem;margin:6px 0 0;text-wrap:pretty}
+  .navrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .navrow button{font-family:var(--sans);font-weight:600;font-size:.85rem;background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer}
+  .navrow button:disabled{opacity:.4;cursor:default}
+  .navrow button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .dots{display:flex;gap:6px;margin-left:auto}
+  .dots i{width:7px;height:7px;border-radius:50%;background:var(--line);display:block}
+  .dots i.on{background:var(--accent)}
+
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:760px){.tiers{grid-template-columns:1fr}}
+  .tier{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px}
+  .tier h3{margin:0 0 4px;font-family:var(--sans);font-size:1.02rem}
+  .tier .when{font-family:var(--mono);font-size:.66rem;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin:0 0 12px}
+  .tier ul{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+  .tier li{font-size:.9rem;color:var(--ink);padding-left:18px;position:relative}
+  .tier li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .tier.soon li::before{background:var(--muted)}
+  .tier.later li::before{background:transparent;box-shadow:inset 0 0 0 1px var(--muted)}
+
+  footer{margin-top:56px;border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font-size:.9rem}
+  footer strong{color:var(--ink)} footer a{color:var(--accent);text-decoration:none}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<main class="page">
+  <header>
+    <span class="pill"><span class="live"></span>Live · central-aios.vercel.app</span>
+    <h1>I built a shared AI operating system. <em>Two private AIs, one shared brain.</em></h1>
+    <p class="lede">Not a chatbot — a whole system. My brother and I each get our own AI that does real work on our own computers, all coordinated by one shared brain in the cloud. Click around below to see how every piece fits, then hit <strong>Watch it work</strong> to see a real task run.</p>
+  </header>
+
+  <section aria-labelledby="maph">
+    <h2 id="maph">The map</h2>
+    <p class="sub">Two modes: <strong>Explore the parts</strong> to learn what each piece is, or <strong>Watch it work</strong> to step through real examples across both computers.</p>
+
+    <div class="modes" role="tablist" aria-label="View mode">
+      <button role="tab" id="mode-explore" aria-selected="true">Explore the parts</button>
+      <button role="tab" id="mode-watch" aria-selected="false">Watch it work</button>
+    </div>
+
+    <div class="stage">
+      <div class="map">
+        <button class="central" id="central" data-part="central">
+          <span class="role">Shared · in the cloud</span>
+          <span class="name">The shared brain</span>
+          <span class="desc">plans · routes · tracks · holds the shared library</span>
+        </button>
+        <div class="sync"><span class="dash"></span>relay up ↑ · pull down ↓<span class="dash"></span></div>
+        <div class="row">
+          <div class="computer" id="c-bodhi">
+            <h3>My computer</h3>
+            <p class="who">private</p>
+            <div class="parts">
+              <button class="part" id="bodhi-cockpit" data-part="cockpit"><span class="p-name">The cockpit</span><span class="p-sub">where I talk to it</span></button>
+              <button class="part" id="bodhi-files" data-part="files"><span class="p-name">My AI's memory</span><span class="p-sub">my knowledge + skills</span></button>
+              <button class="part" id="bodhi-omp" data-part="omp"><span class="p-name">My AI worker 🔒</span><span class="p-sub">sealed, does the real work</span></button>
+            </div>
+          </div>
+          <div class="computer" id="c-kai">
+            <h3>My brother's computer</h3>
+            <p class="who">private</p>
+            <div class="parts">
+              <button class="part" id="kai-cockpit" data-part="cockpit"><span class="p-name">His cockpit</span><span class="p-sub">where he talks to it</span></button>
+              <button class="part" id="kai-files" data-part="files"><span class="p-name">His AI's memory</span><span class="p-sub">his knowledge + skills</span></button>
+              <button class="part" id="kai-omp" data-part="omp"><span class="p-name">His AI worker 🔒</span><span class="p-sub">sealed, does the real work</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="panel" id="panel" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section aria-labelledby="vh">
+    <h2 id="vh">How far this goes</h2>
+    <p class="sub">The foundation is live. On top of it, this compounds — a shared company brain that gets smarter the more we use it.</p>
+    <div class="tiers">
+      <div class="tier now">
+        <p class="when">Working now</p>
+        <h3>The engine runs</h3>
+        <ul>
+          <li>Ask for something → it's planned, done on the right computer, and the draft comes back.</li>
+          <li>Two computers, one shared dashboard, live in the cloud.</li>
+          <li>Every penny of AI cost tracked automatically.</li>
+        </ul>
+      </div>
+      <div class="tier soon">
+        <p class="when">Next</p>
+        <h3>Smarter together</h3>
+        <ul>
+          <li>A shared knowledge library we both add to — each AI teaches the other.</li>
+          <li>Image &amp; thumbnail generation.</li>
+          <li>Each person's AI working in their own voice, with their own skills.</li>
+        </ul>
+      </div>
+      <div class="tier later">
+        <p class="when">Later</p>
+        <h3>It compounds</h3>
+        <ul>
+          <li>Employees plug in as their own stations under each of us.</li>
+          <li>An always-on worker in the cloud for 24/7 jobs.</li>
+          <li>A loop that learns which content wins — and feeds it back.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>The one rule that keeps it safe: <strong>the shared brain can never reach into a private computer.</strong> Each side pushes up and pulls down — private stays private, shared work is shared.</p>
+    <p style="margin-top:10px">Built end-to-end in a day · running live at <a href="https://central-aios.vercel.app">central-aios.vercel.app</a> 🔒</p>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var PARTS={
+    cockpit:{kicker:"On each computer",name:"The cockpit",sub:"where you talk to it",
+      what:"The chat window — your seat at the controls.",
+      does:"You say what you want in plain words (“write a blog post,” “plan my week”) and it drives everything else for you.",
+      like:"The steering wheel and dashboard of a car."},
+    files:{kicker:"On each computer",name:"The AI's memory",sub:"knowledge + skills",
+      what:"A private library of everything the AI knows about your world — your facts, your writing voice, your playbooks.",
+      does:"Lets the AI work the way YOU do, not generically. Stays private to that person.",
+      like:"A personal filing cabinet full of your own know-how."},
+    omp:{kicker:"On each computer",name:"The AI worker",sub:"sealed · does the real work",
+      what:"A powerful AI that does the heavy lifting — sealed inside a locked box so it can only touch the job it's given.",
+      does:"Takes a task, does the real work (writes the draft, builds the thing), and reports back the result and exactly what it cost.",
+      like:"A skilled freelancer who works in a locked room and only handles the assigned job. One per person."},
+    central:{kicker:"In the cloud · the only shared piece",name:"The shared brain",sub:"the hub, on its own server",
+      what:"A shared headquarters that lives on its own server in the cloud — not on either laptop. Both people plug into it.",
+      does:"Four jobs: PLANS big requests into small tasks · ROUTES each to the right computer · TRACKS every task's progress, result and cost on one dashboard · HOLDS the shared library both people add to.",
+      like:"Mission control for the family business — where the work is handed off and the whole board is visible.",
+      note:"It can never reach into a private computer. Each side pushes up and pulls down; it never barges in."}
+  };
+
+  var SCENES=[
+    {name:"Get something done", steps:[
+      {t:"I type a request in plain words: “Draft three blog topics for this month.”", on:["bodhi-cockpit"]},
+      {t:"The shared brain takes it, plans it, and assigns it to my computer.", on:["central"]},
+      {t:"My AI worker does the real thing — sealed in its locked box, using my own skills and voice.", on:["bodhi-omp","bodhi-files"]},
+      {t:"The finished drafts and the exact cost (about a penny) appear on the shared dashboard, tracked automatically.", on:["central"]},
+      {t:"My brother opens the same dashboard on his computer and sees it done — instantly.", on:["central","kai-cockpit"]}
+    ]},
+    {name:"Get smarter together", steps:[
+      {t:"His AI researches something useful and writes up what it learned.", on:["kai-omp"]},
+      {t:"He pushes those findings UP into the shared library at the brain.", on:["kai-omp","central"]},
+      {t:"Later, my task pulls that knowledge DOWN and uses it.", on:["central","bodhi-omp"]},
+      {t:"Both AIs just got smarter — together. That's the whole point.", on:["bodhi-omp","kai-omp","central"]}
+    ]},
+    {name:"Stay private", steps:[
+      {t:"I keep personal notes on my own computer.", on:["bodhi-files"]},
+      {t:"They never leave my machine — the shared brain simply never sees them.", on:["bodhi-files"], dim:["central"]},
+      {t:"Only shared work ever goes up. Personal always stays home.", on:["bodhi-files"], dim:["central","kai-cockpit","kai-files","kai-omp"]}
+    ]}
+  ];
+
+  var ALL=["central","bodhi-cockpit","bodhi-files","bodhi-omp","kai-cockpit","kai-files","kai-omp"];
+  var panel=document.getElementById("panel");
+  var mode="explore", scene=0, step=0;
+  function clearFx(){ALL.forEach(function(id){var e=document.getElementById(id);e.classList.remove("active");e.classList.remove("dim");});}
+  function setActive(ids,dim){clearFx();(ids||[]).forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add("active");});(dim||[]).forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add("dim");});}
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+
+  function showPart(part){
+    var p=PARTS[part]; if(!p)return;
+    var ids = part==="central" ? ["central"] : ["bodhi-"+part,"kai-"+part];
+    setActive(ids);
+    panel.innerHTML='<p class="kicker">'+esc(p.kicker)+'</p><h3>'+esc(p.name)+'</h3><p class="psub">'+esc(p.sub)+'</p>'+
+      '<dl><div><dt>What it is</dt><dd>'+esc(p.what)+'</dd></div><div><dt>What it does</dt><dd>'+esc(p.does)+'</dd></div>'+
+      '<div><dt>Think of it like</dt><dd class="like">'+esc(p.like)+'</dd></div></dl>'+
+      (p.note?'<p class="note">🔒 '+esc(p.note)+'</p>':'');
+  }
+  function renderScene(){
+    var sc=SCENES[scene], st=sc.steps[step];
+    setActive(st.on, st.dim);
+    var dots=""; for(var i=0;i<sc.steps.length;i++){dots+='<i class="'+(i===step?"on":"")+'"></i>';}
+    var picks=SCENES.map(function(s,i){return '<button data-sc="'+i+'" aria-pressed="'+(i===scene)+'">'+esc(s.name)+'</button>';}).join("");
+    panel.innerHTML='<div class="scwrap"><div class="scpick">'+picks+'</div>'+
+      '<div class="stepbox"><div class="stepnum">STEP '+(step+1)+' / '+sc.steps.length+'</div><p class="steptext">'+esc(st.t)+'</p></div>'+
+      '<div class="navrow"><button data-nav="prev" '+(step===0?"disabled":"")+'>‹ Back</button>'+
+      '<button data-nav="next" '+(step===sc.steps.length-1?"disabled":"")+'>Next ›</button><span class="dots">'+dots+'</span></div></div>';
+  }
+  document.querySelectorAll(".part,.central").forEach(function(el){
+    el.addEventListener("click",function(){ if(mode!=="explore"){setMode("explore");} showPart(el.getAttribute("data-part")); });
+  });
+  panel.addEventListener("click",function(e){
+    var sc=e.target.closest("[data-sc]"); if(sc){scene=+sc.getAttribute("data-sc");step=0;renderScene();return;}
+    var nav=e.target.closest("[data-nav]"); if(nav){var d=nav.getAttribute("data-nav");
+      if(d==="next"&&step<SCENES[scene].steps.length-1)step++; if(d==="prev"&&step>0)step--; renderScene();}
+  });
+  var mExplore=document.getElementById("mode-explore"), mWatch=document.getElementById("mode-watch");
+  function setMode(m){ mode=m; mExplore.setAttribute("aria-selected",m==="explore"); mWatch.setAttribute("aria-selected",m==="watch");
+    if(m==="explore"){showPart("central");} else {scene=0;step=0;renderScene();} }
+  mExplore.addEventListener("click",function(){setMode("explore");});
+  mWatch.addEventListener("click",function(){setMode("watch");});
+  showPart("central");
+})();
+</script>
+</body></html>
